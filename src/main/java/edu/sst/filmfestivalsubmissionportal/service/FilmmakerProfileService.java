@@ -1,18 +1,20 @@
 package edu.sst.filmfestivalsubmissionportal.service;
 
 import java.util.ArrayList;
-import java.util.List;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePageResponse;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileResponse;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmmakerProfile;
+import edu.sst.filmfestivalsubmissionportal.exception.DuplicateFilmmakerProfileEmailException;
+import edu.sst.filmfestivalsubmissionportal.exception.FilmmakerProfileNotFoundException;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
 
 @Service
@@ -26,20 +28,18 @@ public class FilmmakerProfileService {
 	}
 
 	public FilmmakerProfileResponse create(FilmmakerProfileCreateRequest request) {
-		String email = TagSupport.requireText(request.getEmail(), "email");
-		ensureEmailAvailable(email, null);
-
+		ensureEmailAvailable(request.getEmail(), null);
 		FilmmakerProfile profile = new FilmmakerProfile();
-		profile.setName(TagSupport.requireText(request.getName(), "name"));
-		profile.setEmail(email);
-		profile.setBio(normalizeBio(request.getBio()));
-		profile.setGenreTags(TagSupport.normalize(request.getGenreTags(), "genreTags"));
-		return toResponse(profileRepository.save(profile));
+		profile.setName(request.getName());
+		profile.setEmail(request.getEmail());
+		profile.setBio(request.getBio());
+		profile.setGenreTags(TagSupport.copyTags(request.getGenreTags()));
+		return toResponse(save(profile));
 	}
 
 	@Transactional(readOnly = true)
-	public List<FilmmakerProfileResponse> findAll() {
-		return profileRepository.findAll().stream().map(this::toResponse).toList();
+	public FilmmakerProfilePageResponse findAll(int page, int size) {
+		return toPage(profileRepository.findAll(PageSupport.byId(page, size)));
 	}
 
 	@Transactional(readOnly = true)
@@ -49,62 +49,66 @@ public class FilmmakerProfileService {
 
 	public FilmmakerProfileResponse replace(Long id, FilmmakerProfileReplaceRequest request) {
 		FilmmakerProfile profile = requireProfile(id);
-		String email = TagSupport.requireText(request.getEmail(), "email");
-		ensureEmailAvailable(email, id);
-
-		profile.setName(TagSupport.requireText(request.getName(), "name"));
-		profile.setEmail(email);
-		profile.setBio(normalizeBio(request.getBio()));
-		profile.setGenreTags(TagSupport.normalize(request.getGenreTags(), "genreTags"));
-		return toResponse(profileRepository.save(profile));
+		ensureEmailAvailable(request.getEmail(), id);
+		profile.setName(request.getName());
+		profile.setEmail(request.getEmail());
+		profile.setBio(request.getBio());
+		profile.setGenreTags(TagSupport.copyTags(request.getGenreTags()));
+		return toResponse(save(profile));
 	}
 
 	public FilmmakerProfileResponse patch(Long id, FilmmakerProfilePatchRequest request) {
 		FilmmakerProfile profile = requireProfile(id);
-
 		if (request.isNameSpecified()) {
-			profile.setName(TagSupport.requireText(request.getName(), "name"));
+			profile.setName(request.getName());
 		}
 		if (request.isEmailSpecified()) {
-			String email = TagSupport.requireText(request.getEmail(), "email");
-			ensureEmailAvailable(email, id);
-			profile.setEmail(email);
+			ensureEmailAvailable(request.getEmail(), id);
+			profile.setEmail(request.getEmail());
 		}
 		if (request.isBioSpecified()) {
-			profile.setBio(normalizeBio(request.getBio()));
+			profile.setBio(request.getBio());
 		}
 		if (request.isGenreTagsSpecified()) {
-			profile.setGenreTags(TagSupport.normalize(request.getGenreTags(), "genreTags"));
+			profile.setGenreTags(TagSupport.copyTags(request.getGenreTags()));
 		}
-		return toResponse(profileRepository.save(profile));
+		return toResponse(save(profile));
 	}
 
 	@Transactional(readOnly = true)
-	public List<FilmmakerProfileResponse> searchByTag(String tag) {
-		return profileRepository.findDistinctByTag(TagSupport.requireSearchTag(tag)).stream()
-				.map(this::toResponse)
-				.toList();
+	public FilmmakerProfilePageResponse searchByTag(String tag, int page, int size) {
+		return toPage(profileRepository.findDistinctByTag(TagSupport.requireSearchTag(tag), PageSupport.byId(page, size)));
 	}
 
 	FilmmakerProfile requireProfile(Long id) {
-		return profileRepository.findById(id)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Filmmaker profile not found"));
+		return profileRepository.findById(id).orElseThrow(() -> new FilmmakerProfileNotFoundException(id));
 	}
 
 	private void ensureEmailAvailable(String email, Long currentId) {
 		profileRepository.findByEmailIgnoreCase(email).ifPresent(existing -> {
 			if (currentId == null || !existing.getId().equals(currentId)) {
-				throw new ResponseStatusException(HttpStatus.CONFLICT, "Contact email already exists");
+				throw new DuplicateFilmmakerProfileEmailException(email);
 			}
 		});
 	}
 
-	private String normalizeBio(String bio) {
-		if (bio == null) {
-			return null;
+	private FilmmakerProfile save(FilmmakerProfile profile) {
+		try {
+			return profileRepository.save(profile);
+		} catch (DataIntegrityViolationException ex) {
+			throw new DuplicateFilmmakerProfileEmailException(profile.getEmail());
 		}
-		String trimmed = bio.trim();
-		return trimmed.isEmpty() ? null : trimmed;
+	}
+
+	private FilmmakerProfilePageResponse toPage(Page<FilmmakerProfile> page) {
+		return new FilmmakerProfilePageResponse(
+				page.getContent().stream().map(this::toResponse).toList(),
+				page.getNumber(),
+				page.getSize(),
+				page.getTotalElements(),
+				page.getTotalPages(),
+				PageSupport.first(page.getTotalElements(), page.isFirst()),
+				PageSupport.last(page.getTotalElements(), page.isLast()));
 	}
 
 	private FilmmakerProfileResponse toResponse(FilmmakerProfile profile) {

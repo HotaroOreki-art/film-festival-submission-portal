@@ -23,13 +23,13 @@ public class FilmmakerProfile {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false)
+	@Column(nullable = false, length = 100)
 	private String name;
 
-	@Column(nullable = false, unique = true)
+	@Column(nullable = false, unique = true, length = 254)
 	private String email;
 
-	@Column(length = 2000)
+	@Column(nullable = false, length = 1000)
 	private String bio;
 
 	@ElementCollection(fetch = FetchType.EAGER)

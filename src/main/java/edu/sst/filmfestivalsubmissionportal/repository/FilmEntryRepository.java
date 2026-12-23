@@ -1,7 +1,7 @@
 package edu.sst.filmfestivalsubmissionportal.repository;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,8 +10,10 @@ import edu.sst.filmfestivalsubmissionportal.entity.FilmEntry;
 
 public interface FilmEntryRepository extends JpaRepository<FilmEntry, Long> {
 
-	@Query("select distinct e from FilmEntry e join e.tags tag where lower(tag) = lower(:tag)")
-	List<FilmEntry> findDistinctByTag(@Param("tag") String tag);
+	@Query(
+			value = "select distinct e from FilmEntry e join e.tags tag where lower(tag) = lower(:tag)",
+			countQuery = "select count(distinct e) from FilmEntry e join e.tags tag where lower(tag) = lower(:tag)")
+	Page<FilmEntry> findDistinctByTag(@Param("tag") String tag, Pageable pageable);
 
-	List<FilmEntry> findByOwner_Id(Long ownerId);
+	Page<FilmEntry> findByOwner_Id(Long ownerId, Pageable pageable);
 }

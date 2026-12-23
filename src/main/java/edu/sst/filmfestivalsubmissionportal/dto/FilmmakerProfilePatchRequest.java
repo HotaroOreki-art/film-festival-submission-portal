@@ -1,9 +1,11 @@
 package edu.sst.filmfestivalsubmissionportal.dto;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+@ValidFilmmakerProfilePatch
 public class FilmmakerProfilePatchRequest {
 
 	private String name;
@@ -23,7 +25,7 @@ public class FilmmakerProfilePatchRequest {
 	}
 
 	public void setName(String name) {
-		this.name = name;
+		this.name = name == null ? null : name.trim();
 		this.nameSpecified = true;
 	}
 
@@ -37,7 +39,7 @@ public class FilmmakerProfilePatchRequest {
 	}
 
 	public void setEmail(String email) {
-		this.email = email;
+		this.email = email == null ? null : email.trim();
 		this.emailSpecified = true;
 	}
 
@@ -51,7 +53,7 @@ public class FilmmakerProfilePatchRequest {
 	}
 
 	public void setBio(String bio) {
-		this.bio = bio;
+		this.bio = bio == null ? null : bio.trim();
 		this.bioSpecified = true;
 	}
 
@@ -65,12 +67,23 @@ public class FilmmakerProfilePatchRequest {
 	}
 
 	public void setGenreTags(List<String> genreTags) {
-		this.genreTags = genreTags;
+		this.genreTags = trimTags(genreTags);
 		this.genreTagsSpecified = true;
 	}
 
 	@JsonIgnore
 	public boolean isGenreTagsSpecified() {
 		return genreTagsSpecified;
+	}
+
+	private List<String> trimTags(List<String> tags) {
+		if (tags == null) {
+			return null;
+		}
+		List<String> trimmed = new ArrayList<>();
+		for (String tag : tags) {
+			trimmed.add(tag == null ? null : tag.trim());
+		}
+		return trimmed;
 	}
 }

@@ -1,22 +1,29 @@
 package edu.sst.filmfestivalsubmissionportal.dto;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 public class FilmEntryReplaceRequest {
 
 	@NotBlank
+	@Size(min = 2, max = 100)
 	private String title;
 
 	@NotBlank
+	@Size(min = 5, max = 1000)
 	private String synopsis;
 
 	@NotNull
-	private List<String> tags;
+	@Size(max = 10)
+	private List<@NotBlank @Size(min = 1, max = 40) String> tags;
 
 	@NotNull
+	@Positive
 	private Long ownerId;
 
 	public String getTitle() {
@@ -24,7 +31,7 @@ public class FilmEntryReplaceRequest {
 	}
 
 	public void setTitle(String title) {
-		this.title = title;
+		this.title = trim(title);
 	}
 
 	public String getSynopsis() {
@@ -32,7 +39,7 @@ public class FilmEntryReplaceRequest {
 	}
 
 	public void setSynopsis(String synopsis) {
-		this.synopsis = synopsis;
+		this.synopsis = trim(synopsis);
 	}
 
 	public List<String> getTags() {
@@ -40,7 +47,7 @@ public class FilmEntryReplaceRequest {
 	}
 
 	public void setTags(List<String> tags) {
-		this.tags = tags;
+		this.tags = trimTags(tags);
 	}
 
 	public Long getOwnerId() {
@@ -49,5 +56,20 @@ public class FilmEntryReplaceRequest {
 
 	public void setOwnerId(Long ownerId) {
 		this.ownerId = ownerId;
+	}
+
+	private String trim(String value) {
+		return value == null ? null : value.trim();
+	}
+
+	private List<String> trimTags(List<String> tags) {
+		if (tags == null) {
+			return null;
+		}
+		List<String> trimmed = new ArrayList<>();
+		for (String tag : tags) {
+			trimmed.add(tag == null ? null : tag.trim());
+		}
+		return trimmed;
 	}
 }

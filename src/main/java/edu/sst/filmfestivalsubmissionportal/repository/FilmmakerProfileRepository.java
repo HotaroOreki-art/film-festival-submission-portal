@@ -1,8 +1,9 @@
 package edu.sst.filmfestivalsubmissionportal.repository;
 
-import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +14,8 @@ public interface FilmmakerProfileRepository extends JpaRepository<FilmmakerProfi
 
 	Optional<FilmmakerProfile> findByEmailIgnoreCase(String email);
 
-	@Query("select distinct p from FilmmakerProfile p join p.genreTags tag where lower(tag) = lower(:tag)")
-	List<FilmmakerProfile> findDistinctByTag(@Param("tag") String tag);
+	@Query(
+			value = "select distinct p from FilmmakerProfile p join p.genreTags tag where lower(tag) = lower(:tag)",
+			countQuery = "select count(distinct p) from FilmmakerProfile p join p.genreTags tag where lower(tag) = lower(:tag)")
+	Page<FilmmakerProfile> findDistinctByTag(@Param("tag") String tag, Pageable pageable);
 }

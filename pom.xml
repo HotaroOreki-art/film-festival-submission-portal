@@ -12,7 +12,7 @@
 	<artifactId>filmfestivalsubmissionportal</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>Film Festival Submission Portal</name>
-	<description>Lab 02 film festival submission portal with filmmaker profiles and film listings.</description>
+	<description>Film festival submission portal with filmmaker profiles and film listings.</description>
 	<url/>
 	<licenses>
 		<license/>

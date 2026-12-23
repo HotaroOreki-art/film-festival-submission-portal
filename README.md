@@ -1,26 +1,26 @@
 # Film Festival Submission Portal
 
-Lab 02 Spring Boot API for filmmaker profiles and the draft film listings they manage.
+Lab 03 continues the Lab 02 API. Filmmaker profiles and film listings are still stored in PostgreSQL. This version adds request validation, paged collection responses, and one error format for failed requests.
 
-This repository is the Lab 02 submission for the Film Festival Submission Portal. Earlier Spring Boot coursework lives in [HotaroOreki-art/springboot](https://github.com/HotaroOreki-art/springboot).
+Earlier Spring Boot work is in [HotaroOreki-art/springboot](https://github.com/HotaroOreki-art/springboot).
 
 ## Setup
 
-1. Install PostgreSQL and make sure it is running on `localhost:5432`.
-2. Create the database:
+1. Install PostgreSQL and keep it running on `localhost:5432`.
+2. Create the database if it does not already exist:
 
 ```powershell
 & "C:\Program Files\PostgreSQL\19\bin\psql.exe" -U postgres -h localhost -p 5432 -c "CREATE DATABASE film_festival_db;"
 ```
 
-3. In `src/main/resources/application.properties`, set `spring.datasource.password` to the local `postgres` password.
-4. Start the application from this folder:
+3. Put the local `postgres` password in `src/main/resources/application.properties`.
+4. Start the app from this folder:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-The API listens on `http://localhost:8080`. Hibernate uses `ddl-auto=update`, so tables and rows stay in place across restarts.
+The API runs at `http://localhost:8080`. `spring.jpa.hibernate.ddl-auto=update` keeps existing tables and rows after a restart.
 
 ## Database
 
@@ -29,57 +29,86 @@ The API listens on `http://localhost:8080`. Hibernate uses `ddl-auto=update`, so
 | URL | `jdbc:postgresql://localhost:5432/film_festival_db` |
 | Username | `postgres` |
 | Password | local `postgres` password |
-| Schema | created and updated by Hibernate |
 
-## Modules
+## What each record stores
 
-- `FilmmakerProfile` stores a generated id, name, unique contact email, bio, and genre tags.
-- `FilmEntry` stores a generated id, title, synopsis, genre or format tags, and a required owner profile.
-- One profile can own many listings. A listing must refer to an existing profile.
+`FilmmakerProfile` has a generated id, name, unique contact email, bio, and genre tags.
 
-## DTO decisions
+`FilmEntry` has a generated id, title, synopsis, tags, and an owner profile id. A listing cannot be saved unless that owner already exists.
 
-Request and response bodies use DTOs in `edu.sst.filmfestivalsubmissionportal.dto`. Entities stay in the persistence and service layers.
+## Validation
 
-| Operation | Profile DTO | Listing DTO | Fields |
-| --- | --- | --- | --- |
-| Create | `FilmmakerProfileCreateRequest` | `FilmEntryCreateRequest` | All editable fields. The generated id is assigned by the database. |
-| Replace | `FilmmakerProfileReplaceRequest` | `FilmEntryReplaceRequest` | The full editable state. `PUT` overwrites every editable field and keeps the existing id. |
-| Patch | `FilmmakerProfilePatchRequest` | `FilmEntryPatchRequest` | Only the fields included in the JSON body are changed. |
-| Response | `FilmmakerProfileResponse` | `FilmEntryResponse` | Generated id plus the stored fields. A listing response includes `ownerId`. |
+Create and replace requests must send every editable field.
 
-### PATCH and explicit null
+- Name and title: 2 to 100 characters after trimming
+- Email: valid format, at most 254 characters
+- Bio and synopsis: 5 to 1000 characters after trimming
+- Tags: required array, 0 to 10 items, each 1 to 40 characters after trimming
+- Owner id: required positive number on listing create and replace
 
-- An omitted field is left unchanged.
-- An explicit JSON `null` on `name`, `email`, `genreTags`, `title`, `synopsis`, `tags`, or `ownerId` returns `400`. Those fields cannot be cleared.
-- An explicit JSON `null` on profile `bio` clears the bio. A blank bio is stored as `null`.
-- Patching one field preserves every other stored field.
+PATCH only changes fields that are present. An omitted field stays as it is. `{}` is accepted and changes nothing. `[]` clears tags. An explicit `null` on a required field returns 400.
+
+Path ids and owner ids must be positive. Collection routes take `page` (default 0) and `size` (default 10, from 1 to 100). Search needs a non-blank `tag`.
+
+## Pagination
+
+`GET /api/profiles`, `GET /api/profiles/search`, `GET /api/listings`, `GET /api/listings/search`, and `GET /api/listings/by-owner/{ownerId}` return:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 10,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
+
+Results are sorted by id. A page past the end still returns 200 with empty `content` and the real totals.
+
+## Errors
+
+Failed requests return:
+
+```json
+{
+  "status": 400,
+  "message": "Validation failed",
+  "path": "/api/profiles",
+  "errors": {
+    "name": "size must be between 2 and 100"
+  }
+}
+```
+
+- 400 for invalid input, bad paging, malformed JSON, or a missing parameter
+- 404 if the profile, listing, or owner does not exist
+- 409 if the contact email is already used
+- 500 with `Internal server error` if something unexpected happens
 
 ## Endpoints
 
-Base URL: `http://localhost:8080`
+| Method | Path |
+| --- | --- |
+| POST | `/api/profiles` |
+| GET | `/api/profiles?page=0&size=10` |
+| GET | `/api/profiles/{id}` |
+| PUT | `/api/profiles/{id}` |
+| PATCH | `/api/profiles/{id}` |
+| GET | `/api/profiles/search?tag=documentary&page=0&size=10` |
+| POST | `/api/listings` |
+| GET | `/api/listings?page=0&size=10` |
+| GET | `/api/listings/{id}` |
+| PUT | `/api/listings/{id}` |
+| PATCH | `/api/listings/{id}` |
+| GET | `/api/listings/search?tag=short-film&page=0&size=10` |
+| GET | `/api/listings/by-owner/{ownerId}?page=0&size=10` |
 
-| Method | Path | Success |
-| --- | --- | --- |
-| POST | `/api/profiles` | 201 |
-| GET | `/api/profiles` | 200 |
-| GET | `/api/profiles/{id}` | 200 |
-| PUT | `/api/profiles/{id}` | 200 |
-| PATCH | `/api/profiles/{id}` | 200 |
-| GET | `/api/profiles/search?tag=` | 200 |
-| POST | `/api/listings` | 201 |
-| GET | `/api/listings` | 200 |
-| GET | `/api/listings/{id}` | 200 |
-| PUT | `/api/listings/{id}` | 200 |
-| PATCH | `/api/listings/{id}` | 200 |
-| GET | `/api/listings/search?tag=` | 200 |
-| GET | `/api/listings/by-owner/{ownerId}` | 200 |
-
-A search or list with no matches returns `[]`. Invalid input returns `400`. A missing record or owner returns `404`. A duplicate contact email returns `409`. Tag search matches a complete tag and ignores case.
+Create still returns 201. Reads and updates return 200.
 
 ### Sample requests
-
-Create Mira Sen:
 
 ```http
 POST /api/profiles
@@ -93,8 +122,6 @@ Content-Type: application/json
 }
 ```
 
-Create Night Market under that profile:
-
 ```http
 POST /api/listings
 Content-Type: application/json
@@ -107,17 +134,9 @@ Content-Type: application/json
 }
 ```
 
-Find records by tag, then retrieve the listing through its owner:
-
 ```http
-GET /api/profiles/search?tag=Documentary
-GET /api/listings/search?tag=Short-Film
+GET /api/profiles/search?tag=documentary
 GET /api/listings/by-owner/1
-```
-
-Patch only the bio:
-
-```http
 PATCH /api/profiles/1
 Content-Type: application/json
 
@@ -126,34 +145,25 @@ Content-Type: application/json
 }
 ```
 
-## Request checklist
+## Checks
 
-Import `postman/Film-Festival-Submission-Portal.postman_collection.json` into Postman, or send the same requests with another HTTP client. Run the create calls first, then copy the returned ids into the later requests.
+Import `postman/Film-Festival-Submission-Portal.postman_collection.json`, or send the same requests with another client. Create the profile first, then the listing, and reuse the returned ids.
 
-## Verification results
+## Verification
 
-These checks were run against `http://localhost:8080` after connecting to `film_festival_db`.
+These checks were run against the local app and `film_festival_db`.
 
 | Check | Result |
 | --- | --- |
-| Create Mira Sen | `201` with `id`, `name`, `email`, `bio`, and `genreTags` |
-| Create Night Market under that profile | `201` with `id`, `title`, `synopsis`, `tags`, and `ownerId` |
-| Search profiles with `tag=Documentary` | `200` and the Mira Sen profile |
-| Search listings with `tag=Short-Film` | `200` and the Night Market listing |
-| Retrieve the listing through its owner | `GET /api/listings/by-owner/1` returned Night Market |
-| List and retrieve both modules | `200` responses contained DTO fields only |
-| `PUT` profile and listing | `200` and the full editable state was stored |
-| `PATCH` only the profile bio | `200`; name, email, and genre tags stayed the same |
-| `PATCH` only the listing synopsis | `200`; title, tags, and owner stayed the same |
-| Search with no matches | `200` and `[]` |
-| Invalid profile input | `400` |
-| Missing profile or listing | `404` |
-| Duplicate email `MIRA@example.test` | `409` |
-| Listings for an unknown owner | `404` |
-| Create a listing for an unknown owner | `404` |
-| `PATCH` profile with `"name": null` | `400`; the stored name stayed `Mira Sen` |
-| `PATCH` profile with `"bio": null` | `200`; bio became `null` and the other fields stayed the same |
-| `PATCH` listing with `"title": null` | `400`; the stored title stayed `Night Market` |
-| Restart the application | Mira Sen and Night Market were still returned by `GET` |
-
-HikariCP logged `HikariPool-1 - Start completed` and Hibernate connected to `jdbc:postgresql://localhost:5432/film_festival_db`.
+| Valid profile and listing create | 201 |
+| Paged list and search, including `tag=documentary` | 200 with `content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last` |
+| Empty search and page past the end | 200, empty `content`, totals kept |
+| Invalid POST, PUT, and PATCH | 400, stored row unchanged |
+| `{}` PATCH | 200, record unchanged |
+| `[]` on tags | 200, tags cleared |
+| Explicit null on a required PATCH field | 400 |
+| Invalid id, page, or size | 400 |
+| Missing profile, listing, or owner | 404 |
+| Duplicate email | 409 |
+| Malformed JSON | 400 |
+| Simulated unexpected error | 500, message `Internal server error`, empty `errors` |

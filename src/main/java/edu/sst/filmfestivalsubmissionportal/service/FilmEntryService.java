@@ -1,19 +1,19 @@
 package edu.sst.filmfestivalsubmissionportal.service;
 
 import java.util.ArrayList;
-import java.util.List;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPageResponse;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryResponse;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmEntry;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmmakerProfile;
+import edu.sst.filmfestivalsubmissionportal.exception.FilmEntryNotFoundException;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmEntryRepository;
 
 @Service
@@ -31,16 +31,16 @@ public class FilmEntryService {
 	public FilmEntryResponse create(FilmEntryCreateRequest request) {
 		FilmmakerProfile owner = profileService.requireProfile(request.getOwnerId());
 		FilmEntry entry = new FilmEntry();
-		entry.setTitle(TagSupport.requireText(request.getTitle(), "title"));
-		entry.setSynopsis(TagSupport.requireText(request.getSynopsis(), "synopsis"));
-		entry.setTags(TagSupport.normalize(request.getTags(), "tags"));
+		entry.setTitle(request.getTitle());
+		entry.setSynopsis(request.getSynopsis());
+		entry.setTags(TagSupport.copyTags(request.getTags()));
 		entry.setOwner(owner);
 		return toResponse(entryRepository.save(entry));
 	}
 
 	@Transactional(readOnly = true)
-	public List<FilmEntryResponse> findAll() {
-		return entryRepository.findAll().stream().map(this::toResponse).toList();
+	public FilmEntryPageResponse findAll(int page, int size) {
+		return toPage(entryRepository.findAll(PageSupport.byId(page, size)));
 	}
 
 	@Transactional(readOnly = true)
@@ -51,9 +51,9 @@ public class FilmEntryService {
 	public FilmEntryResponse replace(Long id, FilmEntryReplaceRequest request) {
 		FilmEntry entry = requireEntry(id);
 		FilmmakerProfile owner = profileService.requireProfile(request.getOwnerId());
-		entry.setTitle(TagSupport.requireText(request.getTitle(), "title"));
-		entry.setSynopsis(TagSupport.requireText(request.getSynopsis(), "synopsis"));
-		entry.setTags(TagSupport.normalize(request.getTags(), "tags"));
+		entry.setTitle(request.getTitle());
+		entry.setSynopsis(request.getSynopsis());
+		entry.setTags(TagSupport.copyTags(request.getTags()));
 		entry.setOwner(owner);
 		return toResponse(entryRepository.save(entry));
 	}
@@ -61,39 +61,44 @@ public class FilmEntryService {
 	public FilmEntryResponse patch(Long id, FilmEntryPatchRequest request) {
 		FilmEntry entry = requireEntry(id);
 		if (request.isTitleSpecified()) {
-			entry.setTitle(TagSupport.requireText(request.getTitle(), "title"));
+			entry.setTitle(request.getTitle());
 		}
 		if (request.isSynopsisSpecified()) {
-			entry.setSynopsis(TagSupport.requireText(request.getSynopsis(), "synopsis"));
+			entry.setSynopsis(request.getSynopsis());
 		}
 		if (request.isTagsSpecified()) {
-			entry.setTags(TagSupport.normalize(request.getTags(), "tags"));
+			entry.setTags(TagSupport.copyTags(request.getTags()));
 		}
 		if (request.isOwnerIdSpecified()) {
-			if (request.getOwnerId() == null) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ownerId is required");
-			}
 			entry.setOwner(profileService.requireProfile(request.getOwnerId()));
 		}
 		return toResponse(entryRepository.save(entry));
 	}
 
 	@Transactional(readOnly = true)
-	public List<FilmEntryResponse> searchByTag(String tag) {
-		return entryRepository.findDistinctByTag(TagSupport.requireSearchTag(tag)).stream()
-				.map(this::toResponse)
-				.toList();
+	public FilmEntryPageResponse searchByTag(String tag, int page, int size) {
+		return toPage(entryRepository.findDistinctByTag(TagSupport.requireSearchTag(tag), PageSupport.byId(page, size)));
 	}
 
 	@Transactional(readOnly = true)
-	public List<FilmEntryResponse> findByOwnerId(Long ownerId) {
+	public FilmEntryPageResponse findByOwnerId(Long ownerId, int page, int size) {
 		profileService.requireProfile(ownerId);
-		return entryRepository.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+		return toPage(entryRepository.findByOwner_Id(ownerId, PageSupport.byId(page, size)));
 	}
 
 	private FilmEntry requireEntry(Long id) {
-		return entryRepository.findById(id)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Film listing not found"));
+		return entryRepository.findById(id).orElseThrow(() -> new FilmEntryNotFoundException(id));
+	}
+
+	private FilmEntryPageResponse toPage(Page<FilmEntry> page) {
+		return new FilmEntryPageResponse(
+				page.getContent().stream().map(this::toResponse).toList(),
+				page.getNumber(),
+				page.getSize(),
+				page.getTotalElements(),
+				page.getTotalPages(),
+				PageSupport.first(page.getTotalElements(), page.isFirst()),
+				PageSupport.last(page.getTotalElements(), page.isLast()));
 	}
 
 	private FilmEntryResponse toResponse(FilmEntry entry) {
