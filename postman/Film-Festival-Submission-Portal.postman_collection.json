@@ -1,0 +1,186 @@
+{
+  "info": {
+    "name": "Film Festival Submission Portal",
+    "description": "Lab 02 request checklist for filmmaker profiles and film listings. Run the requests in order. Replace profileId and listingId with the IDs returned by the create calls.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "profileId", "value": "1" },
+    { "key": "listingId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Create Mira Sen",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mira Sen\",\n  \"email\": \"mira@example.test\",\n  \"bio\": \"Independent documentary filmmaker\",\n  \"genreTags\": [\"documentary\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Create Night Market",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Night Market\",\n  \"synopsis\": \"Short documentary about an evening market\",\n  \"tags\": [\"short-film\"],\n  \"ownerId\": {{profileId}}\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Search profiles by mixed-case tag",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/profiles/search?tag=Documentary"
+      }
+    },
+    {
+      "name": "4. Search listings by mixed-case tag",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/listings/search?tag=Short-Film"
+      }
+    },
+    {
+      "name": "5. Retrieve listings through the owner",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/listings/by-owner/{{profileId}}"
+      }
+    },
+    {
+      "name": "6. List profiles",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles" }
+    },
+    {
+      "name": "7. Get profile by id",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/{{profileId}}" }
+    },
+    {
+      "name": "8. List listings",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings" }
+    },
+    {
+      "name": "9. Get listing by id",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/{{listingId}}" }
+    },
+    {
+      "name": "10. Replace profile",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mira Sen\",\n  \"email\": \"mira@example.test\",\n  \"bio\": \"Independent documentary filmmaker\",\n  \"genreTags\": [\"documentary\", \"short-film\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "11. Patch only the profile bio",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bio\": \"Documentary filmmaker based in the city\"\n}"
+        }
+      }
+    },
+    {
+      "name": "12. Replace listing",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Night Market\",\n  \"synopsis\": \"Short documentary about an evening market\",\n  \"tags\": [\"short-film\", \"documentary\"],\n  \"ownerId\": {{profileId}}\n}"
+        }
+      }
+    },
+    {
+      "name": "13. Patch only the listing synopsis",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"synopsis\": \"A short documentary about traders and visitors at an evening market\"\n}"
+        }
+      }
+    },
+    {
+      "name": "14. Search with no matches",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/profiles/search?tag=animation"
+      }
+    },
+    {
+      "name": "15. Invalid profile input",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"genreTags\": [\"documentary\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "16. Missing profile",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/999999" }
+    },
+    {
+      "name": "17. Duplicate email",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Other Filmmaker\",\n  \"email\": \"MIRA@example.test\",\n  \"bio\": \"Duplicate email check\",\n  \"genreTags\": [\"drama\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "18. Listings for an unknown owner",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/999999" }
+    },
+    {
+      "name": "19. Explicit null on patch name",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": null\n}"
+        }
+      }
+    },
+    {
+      "name": "20. Explicit null clears profile bio",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bio\": null\n}"
+        }
+      }
+    }
+  ]
+}
